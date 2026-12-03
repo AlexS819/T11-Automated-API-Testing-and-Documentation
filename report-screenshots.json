@@ -1,0 +1,34 @@
+{
+  "project": "Афіша · Лабораторна №11",
+  "baseUrl": "http://localhost:3000",
+  "shots": [
+    {
+      "id": "06_unit_tests",
+      "file": "screenshots/unit-tests-output.txt",
+      "out": "06_unit_tests.png",
+      "title": "npm test — модульні тести",
+      "language": "text"
+    },
+    {
+      "id": "07_coverage_table",
+      "file": "screenshots/coverage-table.txt",
+      "out": "07_coverage_table.png",
+      "title": "npm run test:cov — таблиця покриття",
+      "language": "text"
+    },
+    {
+      "id": "09_e2e_tests",
+      "file": "screenshots/e2e-tests-output.txt",
+      "out": "09_e2e_tests.png",
+      "title": "npm run test:e2e — наскрізні тести",
+      "language": "text"
+    },
+    {
+      "id": "10_docker_build",
+      "file": "screenshots/docker-build-tail.txt",
+      "out": "10_docker_build.png",
+      "title": "docker build — завершення збірки образу",
+      "language": "text"
+    }
+  ]
+}

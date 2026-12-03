@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Черга подій — тестовий клієнт</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f4f4f2;
+      color: #222;
+      font: 14px/1.45 Arial, Helvetica, sans-serif;
+    }
+    header {
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+      padding: 16px 20px 12px;
+    }
+    header h1 {
+      margin: 0 0 3px;
+      font-size: 20px;
+      font-weight: normal;
+    }
+    .sub {
+      margin: 0 0 10px;
+      color: #666;
+      font-size: 13px;
+    }
+    .statusbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: #666;
+    }
+    .status.ok { color: #18794e; }
+    .status.bad { color: #b42318; }
+    .status { white-space: nowrap; }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 16px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .col { min-width: 0; }
+
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eee;
+      font-size: 15px;
+      font-weight: bold;
+    }
+    .card h3 {
+      margin: 12px 0 6px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    label {
+      display: block;
+      margin: 8px 0 3px;
+      font-size: 12px;
+      color: #555;
+    }
+    input, select {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #fff;
+      color: #222;
+      font: 14px Arial, Helvetica, sans-serif;
+    }
+    input:focus, select:focus { outline: 1px solid #8ab4f8; border-color: #8ab4f8; }
+
+    button {
+      padding: 7px 11px;
+      border: 1px solid #bbb;
+      border-radius: 3px;
+      background: #f7f7f7;
+      color: #222;
+      font: 13px Arial, Helvetica, sans-serif;
+      cursor: pointer;
+    }
+    button:hover { background: #ededed; }
+    button:disabled { color: #999; cursor: default; background: #fafafa; }
+    button.primary {
+      background: #2f6fdd;
+      border-color: #2f6fdd;
+      color: #fff;
+    }
+    button.primary:hover { background: #2861c5; }
+    button.link {
+      padding: 2px 0;
+      border: 0;
+      background: none;
+      color: #2f6fdd;
+      text-align: left;
+      text-decoration: underline;
+    }
+    button.link:hover { background: none; }
+
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .row > button { flex: 1; }
+    .meta { margin: 8px 0 0; color: #777; font-size: 12px; }
+    .hint { color: #777; font-size: 12px; }
+
+    #feed {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      max-height: 430px;
+      overflow-y: auto;
+      border: 1px solid #eee;
+    }
+    #feed .empty { padding: 14px 10px; color: #777; font-size: 13px; }
+    .entry {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+      font-size: 13px;
+    }
+    .entry:last-child { border-bottom: 0; }
+    .entry .head {
+      margin-bottom: 2px;
+      color: #888;
+      font-size: 11px;
+    }
+    .entry .time { margin-right: 8px; }
+    .entry .tag { font-weight: bold; color: #666; }
+    .entry.alert .tag { color: #b45309; }
+    .entry.room .tag { color: #2f6fdd; }
+    .entry.reserved .tag { color: #18794e; }
+    .entry.err .tag { color: #b42318; }
+    .entry details { margin-top: 4px; }
+    .entry summary { color: #777; font-size: 11px; cursor: pointer; }
+    .entry pre {
+      margin: 5px 0 0;
+      padding: 6px 8px;
+      max-height: 150px;
+      overflow: auto;
+      background: #f7f7f7;
+      border: 1px solid #e5e5e5;
+      color: #444;
+      font: 11px/1.45 Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .toolbar { display: flex; gap: 8px; }
+    .toolbar button { padding: 4px 8px; font-size: 12px; }
+    .composer {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .composer input { flex: 1; }
+
+    .event-list {
+      list-style: none;
+      margin: 4px 0 0;
+      padding: 0;
+      max-height: 190px;
+      overflow-y: auto;
+      border-top: 1px solid #eee;
+    }
+    .event-list li { padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+    .event-btn {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #2f6fdd;
+      font: 13px Arial, Helvetica, sans-serif;
+      text-align: left;
+      text-decoration: underline;
+    }
+    .event-btn:hover { background: none; }
+    .event-meta { display: block; color: #777; font-size: 11px; margin-top: 1px; }
+
+    .pulse-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+    .pulse-row:last-of-type { border-bottom: 0; }
+    .pulse-row span { color: #666; }
+    .pulse-row b { font-weight: normal; }
+
+    .userline {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0 8px;
+      font-size: 13px;
+    }
+    .userline span:first-child { word-break: break-all; }
+
+    .seats {
+      max-height: 160px;
+      overflow-y: auto;
+      margin-top: 6px;
+      border: 1px solid #eee;
+    }
+    .seat {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 8px;
+      border: 0;
+      border-bottom: 1px solid #eee;
+      border-radius: 0;
+      background: #fff;
+      font: 12px Arial, Helvetica, sans-serif;
+      text-align: left;
+    }
+    .seat:last-child { border-bottom: 0; }
+    .seat:hover { background: #f5f8ff; }
+    .seat.sold { color: #999; text-decoration: line-through; cursor: default; background: #fff; }
+    .seat.picked { background: #eaf1ff; }
+    .seat span:last-child { white-space: nowrap; }
+
+    .result {
+      margin: 10px 0 0;
+      padding: 8px;
+      max-height: 190px;
+      overflow: auto;
+      background: #f7f7f7;
+      border: 1px solid #e5e5e5;
+      font: 11px/1.45 Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Черга подій — тестовий клієнт</h1>
+    <p class="sub">Socket.IO, Server-Sent Events та email-сповіщення для квитків на події</p>
+    <div class="statusbar">
+      <span class="status" id="wsStatus">WebSocket: з'єднання…</span>
+      <span class="status" id="sseStatus">SSE: з'єднання…</span>
+      <span class="status" id="socketId">socket: —</span>
+      <span class="status" id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <main class="col">
+      <section class="card">
+        <h2>Стрічка подій</h2>
+        <div class="toolbar">
+          <button id="pingBtn">Перевірити ping</button>
+          <button id="clearBtn">Очистити</button>
+        </div>
+        <ul id="feed">
+          <li class="empty">Подій ще немає. Приєднайтеся до кімнати або надішліть повідомлення.</li>
+        </ul>
+        <form class="composer" id="broadcastForm">
+          <input id="broadcastInput" placeholder="Повідомлення для всіх підключених клієнтів">
+          <button class="primary">Надіслати всім</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Стан сервера (SSE)</h2>
+        <div class="pulse-row"><span>Час роботи</span><b id="pulseUptime">—</b></div>
+        <div class="pulse-row"><span>Активних сокетів</span><b id="pulseSockets">—</b></div>
+        <div class="pulse-row"><span>Активних кімнат</span><b id="pulseRooms">—</b></div>
+        <div class="pulse-row"><span>Останнє оновлення</span><b id="pulseTime">—</b></div>
+        <p class="meta" id="sseNote">очікування /notifications/events/stream</p>
+      </section>
+    </main>
+
+    <aside class="col">
+      <section class="card">
+        <h2>Кімната</h2>
+        <label for="roomInput">Назва кімнати</label>
+        <input id="roomInput" placeholder="queue_&lt;eventId&gt;">
+        <div class="row">
+          <button id="joinBtn">Приєднатися</button>
+          <button id="leaveBtn">Вийти</button>
+        </div>
+        <p class="meta">Активна кімната: <span id="activeRoom">—</span><br>Учасників: <span id="roomMembers">0</span></p>
+
+        <h3>Події</h3>
+        <ul class="event-list" id="eventList">
+          <li><span class="hint">Завантаження подій…</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Вхід</h2>
+        <div id="sessionGuest">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" autocomplete="username" placeholder="guest@example.com">
+          <label for="loginPassword">Пароль</label>
+          <input id="loginPassword" type="password" autocomplete="current-password">
+          <div class="row"><button class="primary" id="loginBtn">Увійти</button></div>
+          <p class="meta" id="loginHint">Email і пароль потрібні лише для бронювання місця.</p>
+        </div>
+        <div id="sessionUser" hidden>
+          <div class="userline">
+            <span id="userEmail">—</span>
+            <span id="userRole">—</span>
+          </div>
+          <button id="logoutBtn">Завершити сесію</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Бронювання місця</h2>
+        <label for="eventSelect">Подія</label>
+        <select id="eventSelect"><option value="">— оберіть подію —</option></select>
+
+        <div class="seats" id="seatList">
+          <p class="hint" style="padding:8px;">Оберіть подію, щоб побачити вільні місця.</p>
+        </div>
+
+        <label for="customerEmail">Email отримувача</label>
+        <input id="customerEmail" type="email" placeholder="client@example.com">
+        <div class="row"><button class="primary" id="reserveBtn">Забронювати й надіслати лист</button></div>
+        <pre class="result" id="reserveResult" hidden></pre>
+      </section>
+    </aside>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const state = {
+      token: null,
+      user: null,
+      room: null,
+      events: [],
+      selectedEventId: null,
+      selectedTicketId: null,
+    };
+
+    function setStatus(selector, ok, text) {
+      const node = $(selector);
+      node.textContent = text;
+      node.className = 'status ' + (ok ? 'ok' : 'bad');
+    }
+
+    function stamp() {
+      return new Date().toLocaleTimeString('uk-UA', { hour12: false });
+    }
+
+    function feed(kind, text, data) {
+      const list = $('#feed');
+      list.querySelector('.empty')?.remove();
+
+      const item = document.createElement('li');
+      item.className = 'entry ' + kind;
+
+      const head = document.createElement('div');
+      head.className = 'head';
+      const time = document.createElement('span');
+      time.className = 'time';
+      time.textContent = stamp();
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = kind.toUpperCase();
+      head.append(time, tag);
+
+      const line = document.createElement('div');
+      line.textContent = text;
+      item.append(head, line);
+
+      if (data !== undefined && data !== null) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'дані';
+        const pre = document.createElement('pre');
+        pre.textContent = JSON.stringify(data, null, 2);
+        details.append(summary, pre);
+        item.appendChild(details);
+      }
+
+      list.appendChild(item);
+      while (list.children.length > 70) list.removeChild(list.firstElementChild);
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function formatUptime(seconds) {
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = seconds % 60;
+      return h ? h + ' год ' + m + ' хв' : m + ' хв ' + String(s).padStart(2, '0') + ' с';
+    }
+
+    function updatePulse(data) {
+      $('#pulseUptime').textContent = formatUptime(data.uptimeSeconds || 0);
+      $('#pulseSockets').textContent = data.activeSockets ?? '—';
+      $('#pulseRooms').textContent = data.activeRooms ?? '—';
+      $('#pulseTime').textContent = new Date(data.serverTime).toLocaleTimeString('uk-UA', { hour12: false });
+      $('#sseNote').textContent = 'оновлення кожні 5 секунд';
+    }
+
+    // ---------------------------------------------------------------- socket
+    const socket = io({ transports: ['websocket', 'polling'] });
+
+    socket.on('connect', () => {
+      setStatus('#wsStatus', true, 'WebSocket: підключено');
+      $('#socketId').textContent = 'socket: ' + socket.id;
+      feed('ws', 'Клієнт підключився: ' + socket.id);
+      socket.emit('ping');
+    });
+
+    socket.on('disconnect', (reason) => {
+      setStatus('#wsStatus', false, 'WebSocket: відключено');
+      feed('err', 'Клієнт відключився: ' + reason);
+    });
+
+    socket.on('connect_error', (error) => {
+      setStatus('#wsStatus', false, 'WebSocket: помилка');
+      feed('err', 'Помилка підключення: ' + error.message);
+    });
+
+    socket.on('welcome', (data) => {
+      $('#pulseSockets').textContent = data.connected;
+    });
+
+    socket.on('pong', (data) => {
+      feed('ws', 'pong: ' + data.timestamp, data);
+    });
+
+    socket.on('globalAlert', (data) => {
+      feed('alert', data.text + ' (від ' + data.from.slice(0, 6) + ')', data);
+    });
+
+    socket.on('roomJoined', (data) => {
+      state.room = data.roomId;
+      $('#activeRoom').textContent = data.roomId;
+      $('#roomMembers').textContent = data.members;
+      feed('room', 'Приєднано до кімнати ' + data.roomId + ', учасників: ' + data.members, data);
+    });
+
+    socket.on('roomLeft', (data) => {
+      state.room = null;
+      $('#activeRoom').textContent = '—';
+      $('#roomMembers').textContent = 0;
+      feed('room', 'Вихід з кімнати ' + data.roomId, data);
+    });
+
+    socket.on('roomPresence', (data) => {
+      if (state.room === data.roomId) $('#roomMembers').textContent = data.members;
+    });
+
+    socket.on('ticketReserved', (data) => {
+      feed('reserved', 'Заброньовано: ' + data.ticketTitle + ' → ' + data.customerEmail, data);
+      loadEvents();
+    });
+
+    socket.on('roomError', (data) => {
+      feed('err', data.message);
+    });
+
+    // ----------------------------------------------------------------- rooms
+    function roomFor(eventId) {
+      return 'queue_' + eventId;
+    }
+
+    function joinRoom(roomId) {
+      const value = String(roomId || '').trim();
+      if (!value) {
+        feed('err', 'Вкажіть кімнату у форматі queue_<eventId>');
+        return;
+      }
+      socket.emit('joinRoom', { roomId: value });
+      $('#roomInput').value = value;
+    }
+
+    $('#joinBtn').addEventListener('click', () => joinRoom($('#roomInput').value));
+    $('#leaveBtn').addEventListener('click', () => {
+      if (state.room) socket.emit('leaveRoom', { roomId: state.room });
+    });
+    $('#roomInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); joinRoom($('#roomInput').value); }
+    });
+
+    function renderEvents() {
+      const list = $('#eventList');
+      list.innerHTML = '';
+      if (!state.events.length) {
+        list.innerHTML = '<li><span class="hint">Подій немає. Створіть їх через POST /tickets/events.</span></li>';
+        return;
+      }
+      for (const event of state.events) {
+        const tickets = event.tickets || [];
+        const free = tickets.filter((ticket) => !ticket.isSold).length;
+
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+        button.className = 'event-btn';
+        button.dataset.room = roomFor(event.id);
+        button.textContent = event.title;
+        button.addEventListener('click', () => {
+          joinRoom(roomFor(event.id));
+          $('#eventSelect').value = event.id;
+          selectEvent(event.id);
+        });
+
+        const meta = document.createElement('span');
+        meta.className = 'event-meta';
+        meta.textContent = event.location + ' · ' + new Date(event.eventDate).toLocaleString('uk-UA', {
+          day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+        }) + ' · вільних місць: ' + free + ' з ' + tickets.length;
+
+        item.append(button, meta);
+        list.appendChild(item);
+      }
+    }
+
+    function renderEventSelect() {
+      const select = $('#eventSelect');
+      const current = select.value;
+      select.innerHTML = '<option value="">— оберіть подію —</option>';
+      for (const event of state.events) {
+        const option = document.createElement('option');
+        option.value = event.id;
+        option.textContent = event.title;
+        select.appendChild(option);
+      }
+      if (current) select.value = current;
+    }
+
+    async function loadEvents() {
+      try {
+        const response = await fetch('/tickets/events');
+        state.events = await response.json();
+        renderEvents();
+        renderEventSelect();
+        if (state.selectedEventId) renderSeats(state.selectedEventId);
+      } catch (error) {
+        feed('err', 'Не вдалося завантажити події: ' + error.message);
+      }
+    }
+
+    function selectEvent(eventId) {
+      state.selectedEventId = eventId || null;
+      state.selectedTicketId = null;
+      renderSeats(eventId);
+    }
+
+    function renderSeats(eventId) {
+      const box = $('#seatList');
+      box.innerHTML = '';
+      const event = state.events.find((item) => item.id === eventId);
+      if (!event) {
+        box.innerHTML = '<p class="hint" style="padding:8px;">Оберіть подію, щоб побачити вільні місця.</p>';
+        return;
+      }
+      const tickets = (event.tickets || []).slice().sort((a, b) =>
+        String(a.sector).localeCompare(String(b.sector)) || a.seatNumber - b.seatNumber);
+
+      if (!tickets.length) {
+        box.innerHTML = '<p class="hint" style="padding:8px;">У події ще немає квитків.</p>';
+        return;
+      }
+
+      for (const ticket of tickets) {
+        const button = document.createElement('button');
+        button.className = 'seat' + (ticket.isSold ? ' sold' : '');
+        button.disabled = ticket.isSold;
+        const name = document.createElement('span');
+        name.textContent = ticket.title + ' · сектор ' + ticket.sector + ' / місце ' + ticket.seatNumber;
+        const price = document.createElement('span');
+        price.textContent = ticket.isSold ? 'продано' : Number(ticket.price) + ' ₴';
+        button.append(name, price);
+        button.addEventListener('click', () => {
+          state.selectedTicketId = ticket.id;
+          for (const sibling of box.querySelectorAll('.seat')) sibling.classList.remove('picked');
+          button.classList.add('picked');
+          if (!$('#customerEmail').value) {
+            $('#customerEmail').value = state.user?.email || '';
+          }
+        });
+        box.appendChild(button);
+      }
+    }
+
+    $('#eventSelect').addEventListener('change', (event) => {
+      const id = event.target.value;
+      selectEvent(id);
+      if (id) joinRoom(roomFor(id));
+    });
+
+    // ---------------------------------------------------------------- session
+    function decodeJwt(token) {
+      try {
+        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(decodeURIComponent(escape(atob(payload))));
+      } catch {
+        return null;
+      }
+    }
+
+    function applySession(token) {
+      state.token = token;
+      state.user = decodeJwt(token);
+      if (!state.user) return;
+      $('#sessionGuest').hidden = true;
+      $('#sessionUser').hidden = false;
+      $('#userEmail').textContent = state.user.email;
+      $('#userRole').textContent = state.user.role;
+    }
+
+    function clearSession() {
+      state.token = null;
+      state.user = null;
+      $('#sessionGuest').hidden = false;
+      $('#sessionUser').hidden = true;
+      $('#reserveResult').hidden = true;
+    }
+
+    $('#loginBtn').addEventListener('click', async () => {
+      const email = $('#loginEmail').value.trim();
+      const password = $('#loginPassword').value;
+      const hint = $('#loginHint');
+      hint.textContent = 'Авторизація…';
+      try {
+        const response = await fetch('/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || ('HTTP ' + response.status));
+        applySession(data.accessToken);
+        hint.textContent = 'Вхід виконано: ' + email;
+      } catch (error) {
+        hint.textContent = 'Помилка входу: ' + error.message;
+      }
+    });
+
+    $('#logoutBtn').addEventListener('click', async () => {
+      try {
+        await fetch('/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + state.token },
+        });
+        feed('ws', 'Сесію завершено');
+      } catch (error) {
+        feed('err', 'Помилка виходу: ' + error.message);
+      } finally {
+        clearSession();
+      }
+    });
+
+    // ------------------------------------------------------------- broadcast
+    $('#broadcastForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = $('#broadcastInput');
+      const text = input.value.trim();
+      if (!text) return;
+      socket.emit('broadcastNotification', text);
+      input.value = '';
+    });
+
+    $('#pingBtn').addEventListener('click', () => socket.emit('ping'));
+    $('#clearBtn').addEventListener('click', () => {
+      $('#feed').innerHTML = '<li class="empty">Стрічку очищено.</li>';
+    });
+
+    // ------------------------------------------------------------ reservation
+    $('#reserveBtn').addEventListener('click', async () => {
+      const result = $('#reserveResult');
+      result.hidden = false;
+
+      if (!state.token) {
+        result.textContent = 'Спочатку увійдіть: бронювання захищене JWT.';
+        return;
+      }
+      if (!state.selectedTicketId) {
+        result.textContent = 'Оберіть вільне місце у списку.';
+        return;
+      }
+
+      const customerEmail = $('#customerEmail').value.trim();
+      result.textContent = 'POST /tickets/' + state.selectedTicketId + '/reserve …';
+
+      try {
+        const response = await fetch('/tickets/' + state.selectedTicketId + '/reserve', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + state.token,
+          },
+          body: JSON.stringify(customerEmail ? { customerEmail } : {}),
+        });
+        const data = await response.json();
+        result.textContent = 'HTTP ' + response.status + '\n' + JSON.stringify(data, null, 2);
+        if (response.ok) {
+          await loadEvents();
+          if (state.selectedEventId) renderSeats(state.selectedEventId);
+        }
+      } catch (error) {
+        result.textContent = 'Помилка запиту: ' + error.message;
+      }
+    });
+
+    // -------------------------------------------------------------------- sse
+    const stream = new EventSource('/notifications/events/stream');
+    stream.onopen = () => setStatus('#sseStatus', true, 'SSE: підключено');
+    stream.onerror = () => setStatus('#sseStatus', false, 'SSE: перепідключення');
+    stream.onmessage = (event) => {
+      try {
+        updatePulse(JSON.parse(event.data));
+      } catch {
+        // неповний кадр під час перепідключення — пропускаємо
+      }
+    };
+
+    setInterval(() => {
+      $('#clock').textContent = new Date().toLocaleTimeString('uk-UA', { hour12: false });
+    }, 1000);
+
+    loadEvents();
+  </script>
+</body>
+</html>

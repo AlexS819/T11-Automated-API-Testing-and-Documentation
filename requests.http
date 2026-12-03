@@ -1,0 +1,199 @@
+### Лабораторна №11 — автентифікація, Swagger і ручна перевірка API
+### Змінні
+@baseUrl = http://localhost:3000
+@organizerEmail = organizer@example.com
+@organizerPassword = organizerPassword123
+@guestEmail = guest@example.com
+@guestPassword = guestPassword123
+
+### 1. Реєстрація організатора (роль ORGANIZER)
+# @name registerOrganizer
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{organizerEmail}}",
+  "password": "{{organizerPassword}}",
+  "role": "ORGANIZER"
+}
+
+### 2. Логін організатора (отримання Access Token)
+# @name loginOrganizer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{organizerEmail}}",
+  "password": "{{organizerPassword}}"
+}
+
+@organizerToken = {{loginOrganizer.response.body.accessToken}}
+
+### 3. Створення події — id використовується як основа кімнати queue_<eventId>
+# @name createEvent
+POST {{baseUrl}}/tickets/events
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Atlas Weekend 2026",
+  "location": "ВДНГ, Київ",
+  "eventDate": "2026-07-15T18:00:00.000Z"
+}
+
+@eventId = {{createEvent.response.body.id}}
+
+### 4. VIP-квиток із перевагами (M:N) для події
+# @name createVipTicket
+POST {{baseUrl}}/tickets
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "VIP-квиток · Atlas Weekend",
+  "price": 2500,
+  "venue": "ВДНГ, павільйон 1",
+  "sector": 1,
+  "seatNumber": 10,
+  "eventId": "{{eventId}}",
+  "benefitNames": ["VIP-лаунж", "Welcome drink"]
+}
+
+@vipTicketId = {{createVipTicket.response.body.id}}
+
+### 5. Стандартний квиток — його бронюємо з client.html
+# @name createStandardTicket
+POST {{baseUrl}}/tickets
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Стандарт · Atlas Weekend",
+  "price": 890,
+  "venue": "ВДНГ, павільйон 1",
+  "sector": 3,
+  "seatNumber": 42,
+  "eventId": "{{eventId}}",
+  "benefitNames": ["Гардероб"]
+}
+
+@standardTicketId = {{createStandardTicket.response.body.id}}
+
+### 6. Публічний перегляд подій разом із квитками (наповнює список кімнат у панелі)
+GET {{baseUrl}}/tickets/events
+
+### 7. Реєстрація гостя (роль GUEST)
+# @name registerGuest
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{guestEmail}}",
+  "password": "{{guestPassword}}",
+  "role": "GUEST"
+}
+
+### 8. Логін гостя
+# @name loginGuest
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{guestEmail}}",
+  "password": "{{guestPassword}}"
+}
+
+@guestToken = {{loginGuest.response.body.accessToken}}
+
+### 9. Бронювання місця: WebSocket-подія в queue_<eventId> + HTML-лист із QR
+# У відповіді будуть roomId та emailMessageId; лист шукайте у Mailpit (http://localhost:8025)
+POST {{baseUrl}}/tickets/{{vipTicketId}}/reserve
+Authorization: Bearer {{guestToken}}
+Content-Type: application/json
+
+{
+  "customerEmail": "client@example.com"
+}
+
+### 10. Квиток після бронювання — isSold має стати true
+GET {{baseUrl}}/tickets/{{vipTicketId}}
+
+### 11. Повторне бронювання того самого місця -> HTTP 409 Conflict
+POST {{baseUrl}}/tickets/{{vipTicketId}}/reserve
+Authorization: Bearer {{guestToken}}
+Content-Type: application/json
+
+{
+  "customerEmail": "client@example.com"
+}
+
+### 12. Знімок стану сервера (той самий об'єкт, що надходить у SSE)
+GET {{baseUrl}}/notifications/system
+
+### 13. SSE-потік (у REST Client лишіть запит відкритим або використайте curl)
+# curl -N http://localhost:3000/notifications/events/stream
+GET {{baseUrl}}/notifications/events/stream
+Accept: text/event-stream
+
+### 14. Перевірка WebSocket-клієнта
+# Відкрийте http://localhost:3000/ у двох вкладках:
+#  - Join до queue_<eventId>;
+#  - broadcastNotification -> globalAlert в обох вкладках;
+#  - Бронювання місця -> ticketReserved лише в учасників кімнати;
+#  - SSE-блок оновлюється кожні 5 секунд (sockets, rooms, uptime).
+
+### 15. Swagger UI та OpenAPI-специфікація
+# Відкрийте http://localhost:3000/api/docs і натисніть Authorize,
+# вставивши accessToken із запиту №2 або №8.
+GET {{baseUrl}}/api/docs
+Accept: text/html
+
+### 16. JSON-специфікація (для генерації клієнта або Postman)
+GET {{baseUrl}}/api/docs-json
+Accept: application/json
+
+### 17. Негативний сценарій валідації: 400 Bad Request
+# Тіло навмисно з від'ємною ціною; запит виконується з токеном організатора.
+POST {{baseUrl}}/tickets
+Authorization: Bearer {{organizerToken}}
+Content-Type: application/json
+
+{
+  "title": "Некоректний квиток",
+  "price": -100,
+  "venue": "ВДНГ",
+  "sector": 2,
+  "seatNumber": 7
+}
+
+### 18. Спроба створити квиток без токена: 401 Unauthorized
+POST {{baseUrl}}/tickets
+Content-Type: application/json
+
+{
+  "title": "Квиток без авторизації",
+  "price": 500,
+  "venue": "ВДНГ",
+  "sector": 1,
+  "seatNumber": 5
+}
+
+### 19. Спроба створити квиток гостем: 403 Forbidden
+# Виконайте після логіну гостя (запит №8).
+POST {{baseUrl}}/tickets
+Authorization: Bearer {{guestToken}}
+Content-Type: application/json
+
+{
+  "title": "Квиток від гостя",
+  "price": 500,
+  "venue": "ВДНГ",
+  "sector": 1,
+  "seatNumber": 5
+}
+
+### 20. Команди для тестів і покриття
+# npm test
+# npm run test:cov
+# npm run test:e2e
+# HTML-звіт: coverage/lcov-report/index.html

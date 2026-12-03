@@ -1,0 +1,148 @@
+{
+  "project": "Афіша · Лабораторна №11",
+  "baseUrl": "http://localhost:3000",
+  "resetCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reset-demo.ps1",
+  "headers": {
+    "Accept": "application/json"
+  },
+  "variables": {
+    "organizerEmail": "organizer@example.com",
+    "organizerPassword": "organizerPassword123",
+    "guestEmail": "guest@example.com",
+    "guestPassword": "guestPassword123",
+    "eventDate": "2026-07-15T18:00:00.000Z"
+  },
+  "shots": [
+    {
+      "id": "setup_register_organizer",
+      "skip_shot": true,
+      "method": "POST",
+      "path": "/auth/register",
+      "json": {
+        "email": "{{organizerEmail}}",
+        "password": "{{organizerPassword}}",
+        "role": "ORGANIZER"
+      },
+      "expect": 201
+    },
+    {
+      "id": "setup_login_organizer",
+      "skip_shot": true,
+      "method": "POST",
+      "path": "/auth/login",
+      "json": {
+        "email": "{{organizerEmail}}",
+        "password": "{{organizerPassword}}"
+      },
+      "capture": { "organizerToken": "accessToken" },
+      "expect": 200
+    },
+    {
+      "id": "01_create_event",
+      "out": "01_create_event.png",
+      "method": "POST",
+      "path": "/tickets/events",
+      "auth": "{{organizerToken}}",
+      "json": {
+        "title": "Atlas Weekend 2026",
+        "location": "ВДНГ, Київ",
+        "eventDate": "{{eventDate}}"
+      },
+      "capture": { "eventId": "id" },
+      "expect": 201
+    },
+    {
+      "id": "02_create_ticket",
+      "out": "02_create_ticket.png",
+      "method": "POST",
+      "path": "/tickets",
+      "auth": "{{organizerToken}}",
+      "json": {
+        "title": "VIP-квиток · Atlas Weekend",
+        "price": 2500,
+        "venue": "ВДНГ, павільйон 1",
+        "sector": 1,
+        "seatNumber": 10,
+        "eventId": "{{eventId}}",
+        "benefitNames": ["VIP-лаунж", "Welcome drink"]
+      },
+      "capture": { "ticketId": "id" },
+      "expect": 201
+    },
+    {
+      "id": "03_validation_400",
+      "out": "03_validation_400.png",
+      "method": "POST",
+      "path": "/tickets",
+      "auth": "{{organizerToken}}",
+      "json": {
+        "title": "Некоректний квиток",
+        "price": -100,
+        "venue": "ВДНГ",
+        "sector": 2,
+        "seatNumber": 7
+      },
+      "expect": 400
+    },
+    {
+      "id": "04_unauthorized_401",
+      "out": "04_unauthorized_401.png",
+      "method": "POST",
+      "path": "/tickets",
+      "json": {
+        "title": "Квиток без авторизації",
+        "price": 500,
+        "venue": "ВДНГ",
+        "sector": 1,
+        "seatNumber": 5
+      },
+      "expect": 401
+    },
+    {
+      "id": "setup_register_guest",
+      "skip_shot": true,
+      "method": "POST",
+      "path": "/auth/register",
+      "json": {
+        "email": "{{guestEmail}}",
+        "password": "{{guestPassword}}",
+        "role": "GUEST"
+      },
+      "expect": 201
+    },
+    {
+      "id": "setup_login_guest",
+      "skip_shot": true,
+      "method": "POST",
+      "path": "/auth/login",
+      "json": {
+        "email": "{{guestEmail}}",
+        "password": "{{guestPassword}}"
+      },
+      "capture": { "guestToken": "accessToken" },
+      "expect": 200
+    },
+    {
+      "id": "05_forbidden_403",
+      "out": "05_forbidden_403.png",
+      "method": "POST",
+      "path": "/tickets",
+      "auth": "{{guestToken}}",
+      "json": {
+        "title": "Квиток від гостя",
+        "price": 500,
+        "venue": "ВДНГ",
+        "sector": 1,
+        "seatNumber": 5
+      },
+      "expect": 403
+    },
+    {
+      "id": "06_public_tickets",
+      "out": "06_public_tickets.png",
+      "method": "GET",
+      "path": "/tickets?page=1&limit=5",
+      "expect": 200
+    }
+  ]
+}
